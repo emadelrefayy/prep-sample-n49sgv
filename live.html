@@ -68,6 +68,16 @@
   .miss:first-child{border-top:0}
   .miss b{direction:ltr;display:inline-block;font-size:12.5px}
   .ans{color:var(--ok);font-weight:800;direction:ltr;display:inline-block}
+
+  @media (min-width:900px){
+    .wrap{max-width:1080px}
+    #t-live{display:grid;grid-template-columns:1.12fr .88fr;grid-auto-rows:min-content;gap:12px;align-content:start}
+    #t-live > .card:first-child,#t-live > .stats,#t-fbcard{grid-column:1/-1}
+    #t-qcard,#t-distcard{grid-column:1}
+    #t-people-card{grid-column:2;grid-row:2 / span 2;align-self:start}
+    #t-setup{max-width:640px;margin:0 auto;width:100%}
+    #t-end{max-width:720px;margin:0 auto;width:100%}
+  }
 </style>
 </head>
 <body>
@@ -117,7 +127,7 @@
         <div class="col"><div class="bar" id="d3"></div><small id="n3">0</small></div>
       </div>
     </div>
-    <div class="card">
+    <div class="card" id="t-people-card">
       <div class="row"><span class="grow lbl">الطلاب</span><span class="chip gray" id="t-count">0</span></div>
       <div id="t-people"></div>
     </div>
