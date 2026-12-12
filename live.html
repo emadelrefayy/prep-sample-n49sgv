@@ -95,6 +95,11 @@
       <select id="t-lesson"></select>
       <div class="sub" id="t-lesson-info"></div>
     </div>
+    <div class="card hidden" id="t-resume">
+      <div class="lbl">فيه حصة مفتوحة على الجهاز ده</div>
+      <div class="h1" id="t-resume-code">----</div>
+      <div class="sub">لو الصفحة اتقفلت أو اتعملت refresh، تقدر ترجع لنفس الحصة من هنا.</div>
+    </div>
     <div class="card">
       <div class="lbl">الطلاب يدخلوا من صفحة الطالب بالكود</div>
       <div class="sub">الكود بيتولد لما تبدأ الحصة، وبيتعرض هنا على الشاشة.</div>
@@ -233,7 +238,15 @@
     }
     sel.addEventListener('change', info); info();
     show('t-setup');
-    renderFoot([{ label: 'ابدأ الحصة', cls: '', fn: startSession }]);
+    var btns = [{ label: 'ابدأ الحصة', cls: '', fn: startSession }];
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem('hs.live.host.v1') || 'null'); } catch (e) {}
+    if (saved && saved.code) {
+      $('t-resume').classList.remove('hidden');
+      $('t-resume-code').textContent = saved.code.split('').join(' ');
+      btns.push({ label: 'استكمل الحصة ' + saved.code, cls: 'dark', fn: function () { resumeSession(saved); } });
+    }
+    renderFoot(btns);
   }
 
   function startSession() {
@@ -244,6 +257,7 @@
       .then(function (res) {
         state.code = res.code; state.host = res.host_token; state.sessionId = res.session_id;
         state.lesson = n;
+        try { localStorage.setItem('hs.live.host.v1', JSON.stringify({ code: res.code, host: res.host_token, sessionId: res.session_id, lesson: n })); } catch (e) {}
         $('t-code').textContent = res.code.split('').join(' ');
         $('t-qcard').style.display = 'none';
         $('t-distcard').style.display = 'none';
@@ -255,6 +269,14 @@
         ]);
         startPolling();
       }).catch(function (e) { alert('مش قادر أبدأ الحصة: ' + e.message); });
+  }
+
+  function resumeSession(saved) {
+    state.code = saved.code; state.host = saved.host; state.sessionId = saved.sessionId; state.lesson = saved.lesson;
+    $('t-code').textContent = saved.code.split('').join(' ');
+    show('t-live');
+    renderFoot([{ label: 'أنهي الحصة', cls: 'ghost', fn: endSession }]);
+    startPolling();
   }
 
   function currentLesson() { return lessonByN(state.lesson); }
@@ -273,6 +295,7 @@
   function endSession() {
     rpc('live_end', { p_code: state.code, p_host: state.host }).then(function () {
       stopPolling();
+      try { localStorage.removeItem('hs.live.host.v1'); } catch (e) {}
       renderEnd();
     }).catch(function (e) { alert(e.message); });
   }
