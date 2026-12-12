@@ -122,6 +122,35 @@ html,body{background:var(--bg);color:var(--ink);
 .fb.ok{background:var(--ok-soft);border-color:var(--ok-deep);color:#14472C}
 .fb.bad{background:var(--bad-soft);border-color:var(--bad-deep);color:#6E2A26}
 .fb b{font-family:"Noto Kufi Arabic",sans-serif}
+
+.chip{border:2px solid var(--ink);border-radius:4px;background:var(--sand);color:var(--ink);
+  font-weight:900;padding:4px 9px}
+.chip.ok{background:var(--ok-soft);border-color:var(--ok-deep);color:var(--ok-deep)}
+.chip.gray{background:#F2F7E2;border-color:var(--ink);color:var(--ink2)}
+.dist{height:112px}
+.dist .col{height:100%}
+.dist .bar{border:2px solid var(--ink);min-height:8px}
+/* ---- wide screens: the teacher runs this on a projector ---- */
+@media (min-width:900px){
+  .wrap{max-width:1120px}
+  body[data-role="student"] .wrap{max-width:560px}
+  #t-setup{max-width:760px;margin:0 auto}
+  #t-live{display:grid;grid-template-columns:1.5fr 1fr;gap:14px;align-items:start}
+  #t-live > .card:first-child{grid-column:1 / -1;display:flex;align-items:center;justify-content:center;gap:22px;padding:12px 18px;text-align:center}
+  #t-live > .card:first-child .lbl{display:none}
+  #t-live > .card:first-child .code{font-size:46px;letter-spacing:10px;line-height:1.1}
+  #t-qcard{grid-column:1;grid-row:2}
+  #t-distcard{grid-column:1;grid-row:3}
+  #t-listen-live{grid-column:1;grid-row:4}
+  #t-live > .stats{grid-column:2;grid-row:2}
+  #t-people-card{grid-column:2;grid-row:3}
+  #t-fbcard{grid-column:1 / -1;grid-row:5}
+  #t-live .q{font-size:26px;line-height:1.5}
+  .dist{height:150px}
+  #t-end{max-width:760px;margin:0 auto;width:100%}
+  #foot{flex-direction:row;flex-wrap:wrap}
+  #foot .btn{flex:1 1 0;min-width:180px}
+}
 </style>
 </head>
 <body>
@@ -250,6 +279,7 @@ html,body{background:var(--bg);color:var(--ink);
   'use strict';
   var qs = new URLSearchParams(location.search);
   var role = (qs.get('role') === 'student') ? 'student' : 'teacher';
+  document.body.setAttribute('data-role', role);
   var SB = window.SB || {};
   var PACK = window.PACK;
   var state = { code: '', host: '', sessionId: '', participantId: '', name: '', last: null, poll: null, answeredQ: {} };
