@@ -94,6 +94,12 @@
     <div class="card">
       <select id="t-lesson"></select>
       <div class="sub" id="t-lesson-info"></div>
+      <div class="hidden" id="t-listen-card" style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
+        <div class="lbl">نص الاستماع (اقرأه للطلاب)</div>
+        <div class="sub" id="t-listen" dir="ltr" style="text-align:left;line-height:1.7"></div>
+        <div class="lbl" style="margin-top:10px">الأسئلة اللي على الورق</div>
+        <div class="sub" id="t-paper"></div>
+      </div>
     </div>
     <div class="card hidden" id="t-resume">
       <div class="lbl">فيه حصة مفتوحة على الجهاز ده</div>
@@ -131,6 +137,10 @@
         <div class="col"><div class="bar" id="d2"></div><small id="n2">0</small></div>
         <div class="col"><div class="bar" id="d3"></div><small id="n3">0</small></div>
       </div>
+    </div>
+    <div class="card hidden" id="t-listen-live">
+      <div class="lbl">نص الاستماع</div>
+      <div class="sub" id="t-listen2" dir="ltr" style="text-align:left;line-height:1.7"></div>
     </div>
     <div class="card" id="t-people-card">
       <div class="row"><span class="grow lbl">الطلاب</span><span class="chip gray" id="t-count">0</span></div>
@@ -207,7 +217,25 @@
     for (var j = 0; j < arguments.length; j++) $(arguments[j]).classList.remove('hidden');
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
-  function lessonByN(n) { for (var i=0;i<PACK.lessons.length;i++) if (PACK.lessons[i].n === n) return PACK.lessons[i]; return null; }
+  var TESTS = PACK.tests || [];
+  function lessonByN(n) {
+    for (var i=0;i<PACK.lessons.length;i++) if (PACK.lessons[i].n === n) return PACK.lessons[i];
+    for (var j=0;j<TESTS.length;j++) if (TESTS[j].n === n) return TESTS[j];
+    return null;
+  }
+  function setLabel(s) {
+    return (s.n >= 101) ? ('اختبار · ' + s.title + ' (' + s.questions.length + ' سؤال)')
+                        : ('الدرس ' + s.n + ' · ' + s.title + ' (' + s.questions.length + ' سؤال)');
+  }
+  function fillListen(s) {
+    var isTest = s && s.n >= 101;
+    $('t-listen-card').classList.toggle('hidden', !isTest);
+    $('t-listen-live').classList.toggle('hidden', !isTest);
+    if (!isTest) return;
+    $('t-listen').textContent = s.listening || '';
+    $('t-listen2').textContent = s.listening || '';
+    $('t-paper').textContent = (s.paper && s.paper.length) ? ('على الورق: ' + s.paper.join(' · ')) : '';
+  }
   function configured() { return !!(SB.url && SB.anon); }
 
   function rpc(fn, body) {
@@ -226,15 +254,24 @@
     $('head-title').textContent = 'المعاصر · لوحة المعلم';
     $('head-pill').textContent = 'معلم';
     var sel = $('t-lesson');
+    var gL = document.createElement('optgroup'); gL.label = 'دروس الوحدة';
     PACK.lessons.forEach(function (l) {
       var o = document.createElement('option');
-      o.value = String(l.n);
-      o.textContent = 'الدرس ' + l.n + ' · ' + l.title + ' (' + l.questions.length + ' سؤال)';
-      sel.appendChild(o);
+      o.value = String(l.n); o.textContent = setLabel(l); gL.appendChild(o);
     });
+    sel.appendChild(gL);
+    if (TESTS.length) {
+      var gT = document.createElement('optgroup'); gT.label = 'اختبارات الوحدة';
+      TESTS.forEach(function (t) {
+        var o = document.createElement('option');
+        o.value = String(t.n); o.textContent = setLabel(t); gT.appendChild(o);
+      });
+      sel.appendChild(gT);
+    }
     function info() {
       var l = lessonByN(parseInt(sel.value, 10));
-      $('t-lesson-info').textContent = l ? (l.questions.length + ' سؤال جاهز من الوحدة') : '';
+      $('t-lesson-info').textContent = l ? (l.questions.length + ' سؤال جاهز' + (l.n >= 101 ? ' · إجاباتنا' : '')) : '';
+      fillListen(l);
     }
     sel.addEventListener('change', info); info();
     show('t-setup');
@@ -262,6 +299,7 @@
         $('t-qcard').style.display = 'none';
         $('t-distcard').style.display = 'none';
         $('t-fbcard').classList.add('hidden');
+        fillListen(lessonByN(n));
         show('t-live');
         renderFoot([
           { label: 'افتح السؤال 1', cls: '', fn: function () { openQ(0); } },
@@ -274,6 +312,7 @@
   function resumeSession(saved) {
     state.code = saved.code; state.host = saved.host; state.sessionId = saved.sessionId; state.lesson = saved.lesson;
     $('t-code').textContent = saved.code.split('').join(' ');
+    fillListen(lessonByN(saved.lesson));
     show('t-live');
     renderFoot([{ label: 'أنهي الحصة', cls: 'ghost', fn: endSession }]);
     startPolling();
