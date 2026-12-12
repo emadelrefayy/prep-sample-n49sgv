@@ -308,7 +308,10 @@
       $('t-qcard').style.display = 'none';
       $('t-distcard').style.display = 'none';
       $('t-answered').textContent = '0'; $('t-right').textContent = '0'; $('t-wrong').textContent = '0';
-      renderFoot([{ label: 'أنهي الحصة', cls: 'ghost', fn: endSession }]);
+      var idle = [];
+      if (l) idle.push({ label: 'افتح السؤال 1', cls: '', fn: function () { openQ(0); } });
+      idle.push({ label: 'أنهي الحصة', cls: 'ghost', fn: endSession });
+      renderFoot(idle);
       return;
     }
     var q = l.questions[st.current_q];
