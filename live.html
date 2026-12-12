@@ -331,7 +331,7 @@
     for (var i = 0; i < 4; i++) {
       var bar = $('d' + i);
       bar.style.height = Math.max(4, Math.round((counts[i] / max) * 70)) + 'px';
-      bar.className = 'bar' + (i === q.options.indexOf(q.answer) ? ' correct' : (counts[i] ? ' pick' : ''));
+      bar.className = 'bar' + ((st.revealed && i === q.options.indexOf(q.answer)) ? ' correct' : (counts[i] ? ' pick' : ''));
       $('n' + i).textContent = 'abcd'[i] + ' · ' + counts[i];
     }
     $('t-distcard').style.display = '';
