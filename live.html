@@ -308,6 +308,7 @@
       $('t-qcard').style.display = 'none';
       $('t-distcard').style.display = 'none';
       $('t-answered').textContent = '0'; $('t-right').textContent = '0'; $('t-wrong').textContent = '0';
+      renderFoot([{ label: 'أنهي الحصة', cls: 'ghost', fn: endSession }]);
       return;
     }
     var q = l.questions[st.current_q];
@@ -341,10 +342,12 @@
       fb.classList.add('hidden');
     }
     var last = st.current_q + 1 >= l.questions.length;
-    renderFoot(st.revealed
+    var btns = st.revealed
       ? [{ label: last ? 'اقفل الحصة واعرض النتيجة' : 'السؤال اللي بعده', cls: '', fn: function () { last ? endSession() : openQ(st.current_q + 1); } }]
       : [{ label: 'اعرض الإجابة', cls: '', fn: reveal },
-         { label: 'السؤال اللي بعده', cls: 'ghost', fn: function () { last ? endSession() : openQ(st.current_q + 1); } }]);
+         { label: 'السؤال اللي بعده', cls: 'ghost', fn: function () { last ? endSession() : openQ(st.current_q + 1); } }];
+    btns.push({ label: 'أنهي الحصة', cls: 'ghost', fn: endSession });
+    renderFoot(btns);
   }
 
   function renderEnd() {
