@@ -172,6 +172,11 @@ html,body{background:var(--bg);color:var(--ink);
     <div class="card">
       <select id="t-lesson"></select>
       <div class="sub" id="t-lesson-info"></div>
+      <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
+        <div class="lbl">عدد الأسئلة في الحصة</div>
+        <select id="t-qcount" style="margin-top:6px"></select>
+        <div class="sub" id="t-qcount-info"></div>
+      </div>
       <div class="hidden" id="t-listen-card" style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
         <div class="lbl">نص الاستماع (اقرأه للطلاب)</div>
         <div class="sub" id="t-listen" dir="ltr" style="text-align:left;line-height:1.7"></div>
@@ -317,6 +322,32 @@ html,body{background:var(--bg);color:var(--ink);
   }
   function configured() { return !!(SB.url && SB.anon); }
 
+  /* the questions this session drew, in the order they will be asked (kept server side) */
+  function drawnIds(st) {
+    var ids = (st && st.questions) ? st.questions : [];
+    return ids.length ? ids : null;
+  }
+  function qIn(l, id) {
+    if (!l || !id) return null;
+    for (var i = 0; i < l.questions.length; i++) if (l.questions[i].id === id) return l.questions[i];
+    return null;
+  }
+  function qAt(l, st, idx) {
+    var ids = drawnIds(st);
+    if (!ids) return l ? l.questions[idx] : null;   // session started before the draw existed
+    return qIn(l, ids[idx]);
+  }
+  function totalQ(l, st) {
+    var ids = drawnIds(st);
+    return ids ? ids.length : (l ? l.questions.length : 0);
+  }
+
+  function keyOf(st, qid) {
+    if (!st || !st.key) return null;
+    var k = st.key[qid];
+    return (k && typeof k.answer_index === 'number') ? k : null;
+  }
+
   function rpc(fn, body) {
     return fetch(SB.url.replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, {
       method: 'POST',
@@ -347,12 +378,37 @@ html,body{background:var(--bg);color:var(--ink);
       });
       sel.appendChild(gT);
     }
+    function fillCounts(l) {
+      var bank = l ? l.questions.length : 0;
+      var pick = $('t-qcount');
+      var sizes = [];
+      for (var v = 5; v <= 50; v += 5) if (v <= bank) sizes.push(v);
+      if (bank > 0 && sizes.indexOf(bank) < 0) sizes.push(bank);
+      sizes.sort(function (a, b) { return a - b; });
+      var prev = parseInt(pick.value, 10);
+      pick.innerHTML = '';
+      sizes.forEach(function (v) {
+        var o = document.createElement('option');
+        o.value = String(v);
+        o.textContent = (v === bank && v % 5 !== 0) ? ('كل الأسئلة · ' + v) : String(v);
+        pick.appendChild(o);
+      });
+      var chosen = sizes.indexOf(prev) >= 0 ? prev : (sizes.indexOf(10) >= 0 ? 10 : sizes[sizes.length - 1]);
+      if (chosen) pick.value = String(chosen);
+      var n = parseInt(pick.value, 10) || 0;
+      $('t-qcount-info').textContent = !bank ? 'الدرس ده مفيهوش أسئلة.'
+        : (n >= bank ? ('الحصة هتاخد كل الأسئلة · ' + bank + ' سؤال.')
+                     : ('الحصة هتاخد ' + n + ' من ' + bank + ' · الحصة اللي بعدها تاخد غيرهم.'));
+    }
     function info() {
       var l = lessonByN(parseInt(sel.value, 10));
       $('t-lesson-info').textContent = l ? (l.questions.length + ' سؤال جاهز' + (l.n >= 101 ? ' · إجاباتنا' : '')) : '';
       fillListen(l);
+      fillCounts(l);
     }
-    sel.addEventListener('change', info); info();
+    sel.addEventListener('change', info);
+    $('t-qcount').addEventListener('change', function () { fillCounts(lessonByN(parseInt(sel.value, 10))); });
+    info();
     show('t-setup');
     var btns = [{ label: 'ابدأ الحصة', cls: '', fn: startSession }];
     var saved = null;
@@ -369,7 +425,13 @@ html,body{background:var(--bg);color:var(--ink);
     if (!configured()) { alert('الصفحة مش متظبطة: مفتاح المشروع (anon) مش موجود في config.js.'); return; }
     var n = parseInt($('t-lesson').value, 10);
     var l = lessonByN(n);
-    rpc('live_create_session', { p_pack_id: PACK.packId, p_unit: PACK.unit.id, p_lesson: n })
+    var count = parseInt($('t-qcount').value, 10) || null;
+    rpc('live_create_session', { p_pack_id: PACK.packId, p_unit: PACK.unit.id, p_lesson: n, p_count: count })
+      .catch(function (e) {
+        // the SQL that adds p_count may not be installed yet: start the old way
+        if (!/404|PGRST202|does not exist/i.test(String(e.message || ''))) throw e;
+        return rpc('live_create_session', { p_pack_id: PACK.packId, p_unit: PACK.unit.id, p_lesson: n });
+      })
       .then(function (res) {
         state.code = res.code; state.host = res.host_token; state.sessionId = res.session_id;
         state.lesson = n;
@@ -455,9 +517,9 @@ html,body{background:var(--bg);color:var(--ink);
       renderFoot(idle);
       return;
     }
-    var q = l.questions[st.current_q];
+    var q = qAt(l, st, st.current_q);
     if (!q) return;
-    $('t-qnum').textContent = 'سؤال ' + (st.current_q + 1) + ' من ' + l.questions.length;
+    $('t-qnum').textContent = 'سؤال ' + (st.current_q + 1) + ' من ' + totalQ(l, st);
     $('t-qcard').style.display = '';
     $('t-q').textContent = q.text;
     var rows = st.answers.filter(function (a) { return a.question_id === q.id; });
@@ -466,13 +528,14 @@ html,body{background:var(--bg);color:var(--ink);
     $('t-answered').textContent = String(rows.length);
     $('t-right').textContent = String(right);
     $('t-wrong').textContent = String(wrong);
+    var k = keyOf(st, q.id);
     var counts = [0,0,0,0];
     rows.forEach(function (a) { if (a.choice >= 0 && a.choice <= 3) counts[a.choice]++; });
     var max = Math.max.apply(null, counts.concat([1]));
     for (var i = 0; i < 4; i++) {
       var bar = $('d' + i);
       bar.style.height = Math.max(4, Math.round((counts[i] / max) * 70)) + 'px';
-      bar.className = 'bar' + ((st.revealed && i === q.options.indexOf(q.answer)) ? ' correct' : (counts[i] ? ' pick' : ''));
+      bar.className = 'bar' + ((st.revealed && k && i === k.answer_index) ? ' correct' : (counts[i] ? ' pick' : ''));
       $('n' + i).textContent = 'abcd'[i] + ' · ' + counts[i];
     }
     $('t-distcard').style.display = '';
@@ -480,12 +543,12 @@ html,body{background:var(--bg);color:var(--ink);
     if (st.revealed) {
       fb.classList.remove('hidden');
       $('t-fb').className = 'fb ok';
-      $('t-fb').innerHTML = 'الإجابة: <b>' + esc(q.answer) + '</b>' + (q.explain ? '<br>' + esc(q.explain) : '') +
+      $('t-fb').innerHTML = 'الإجابة: <b>' + esc(k ? k.answer_text : '') + '</b>' + (k && k.explain ? '<br>' + esc(k.explain) : '') +
         '<br><span style="font-weight:800">' + (q.src === 'book' ? 'الإجابة دي مطبوعة في الكتاب.' : 'الإجابة دي إحنا حليناها — محتاجة تشييك.') + '</span>';
     } else {
       fb.classList.add('hidden');
     }
-    var last = st.current_q + 1 >= l.questions.length;
+    var last = st.current_q + 1 >= totalQ(l, st);
     var btns = st.revealed
       ? [{ label: last ? 'اقفل الحصة واعرض النتيجة' : 'السؤال اللي بعده', cls: '', fn: function () { last ? endSession() : openQ(st.current_q + 1); } }]
       : [{ label: 'اعرض الإجابة', cls: '', fn: reveal },
@@ -499,7 +562,7 @@ html,body{background:var(--bg);color:var(--ink);
     var st = state.last || { participants: [], answers: [] };
     var l = currentLesson();
     $('e-students').textContent = String((st.participants || []).length);
-    $('e-questions').textContent = String(l ? l.questions.length : 0);
+    $('e-questions').textContent = String(totalQ(l, st));
     $('e-answers').textContent = String((st.answers || []).length);
     var missed = {};
     (st.answers || []).forEach(function (a) { if (!a.correct) missed[a.question_id] = (missed[a.question_id] || 0) + 1; });
@@ -510,8 +573,9 @@ html,body{background:var(--bg);color:var(--ink);
       box.innerHTML = ids.map(function (qid) {
         var q = null;
         (l ? l.questions : []).forEach(function (x) { if (x.id === qid) q = x; });
+        var k = keyOf(st, qid);
         if (!q) return '';
-        return '<div class="miss"><b>' + esc(q.text) + '</b><br>الصح: <span class="ans">' + esc(q.answer) + '</span> · ' + missed[qid] + ' طالب غلط</div>';
+        return '<div class="miss"><b>' + esc(q.text) + '</b><br>الصح: <span class="ans">' + esc(k ? k.answer_text : '') + '</span> · ' + missed[qid] + ' طالب غلط</div>';
       }).join('');
     }
     renderFoot([{ label: 'حصة جديدة', cls: '', fn: function () { location.reload(); } }]);
@@ -549,9 +613,10 @@ html,body{background:var(--bg);color:var(--ink);
     if (st.status === 'ended') { stopPolling(); renderStudentEnd(st); return; }
     var l = lessonByN(st.lesson);
     if (!l || st.current_q < 0) { show('s-wait'); renderFoot([]); return; }
-    var q = l.questions[st.current_q];
+    var q = qAt(l, st, st.current_q);
     if (!q) return;
     var mine = st.answers.filter(function (a) { return a.participant_id === state.participantId && a.question_id === q.id; })[0];
+    var k = keyOf(st, q.id);
     $('s-qt').textContent = q.text;
     var box = $('s-opts');
     box.innerHTML = '';
@@ -561,7 +626,7 @@ html,body{background:var(--bg);color:var(--ink);
       b.innerHTML = '<span class="k">' + 'abcd'[i] + '</span><span class="t">' + esc(o) + '</span>';
       if (st.revealed) {
         b.disabled = true;
-        if (o === q.answer) b.classList.add('right');
+        if (k && i === k.answer_index) b.classList.add('right');
         else if (mine && mine.choice === i) b.classList.add('wrong');
       } else if (mine) {
         b.disabled = true;
@@ -576,8 +641,8 @@ html,body{background:var(--bg);color:var(--ink);
       fb.classList.remove('hidden');
       var ok = !!(mine && mine.correct);
       $('s-fb').className = 'fb ' + (ok ? 'ok' : 'bad');
-      $('s-fb').innerHTML = (mine ? (ok ? 'صح' : 'غلط — الصح: <b>' + esc(q.answer) + '</b>') : 'الإجابة: <b>' + esc(q.answer) + '</b>') +
-        (q.explain ? '<br>' + esc(q.explain) : '') +
+      $('s-fb').innerHTML = (mine ? (ok ? 'صح' : 'غلط — الصح: <b>' + esc(k ? k.answer_text : '') + '</b>') : 'الإجابة: <b>' + esc(k ? k.answer_text : '') + '</b>') +
+        (k && k.explain ? '<br>' + esc(k.explain) : '') +
         '<br><span style="font-weight:800">' + (q.src === 'book' ? 'الإجابة دي مطبوعة في الكتاب.' : 'الإجابة دي إحنا حليناها — محتاجة تشييك.') + '</span>';
     } else {
       fb.classList.add('hidden');
@@ -587,8 +652,7 @@ html,body{background:var(--bg);color:var(--ink);
   }
 
   function answer(q, i) {
-    var correct = (q.options[i] === q.answer);
-    rpc('live_answer', { p_code: state.code, p_participant: state.participantId, p_question: q.id, p_choice: i, p_correct: correct })
+    rpc('live_answer', { p_code: state.code, p_participant: state.participantId, p_question: q.id, p_choice: i })
       .then(function (res) {
         if (!res.ok && res.error === 'question_closed') { tick(); return; }
         state.answeredQ[q.id] = i;
