@@ -544,7 +544,7 @@ html,body{background:var(--bg);color:var(--ink);
       fb.classList.remove('hidden');
       $('t-fb').className = 'fb ok';
       $('t-fb').innerHTML = 'الإجابة: <b>' + esc(k ? k.answer_text : '') + '</b>' + (k && k.explain ? '<br>' + esc(k.explain) : '') +
-        '<br><span style="font-weight:800">' + (q.src === 'book' ? 'الإجابة دي مطبوعة في الكتاب.' : 'الإجابة دي إحنا حليناها — محتاجة تشييك.') + '</span>';
+        '<br><span style="font-weight:800">' + (q.src === 'book' ? 'الإجابة دي مطبوعة في الكتاب.' : 'الإجابة دي من إعدادنا، مش مطبوعة في الكتاب.') + '</span>';
     } else {
       fb.classList.add('hidden');
     }
@@ -642,8 +642,7 @@ html,body{background:var(--bg);color:var(--ink);
       var ok = !!(mine && mine.correct);
       $('s-fb').className = 'fb ' + (ok ? 'ok' : 'bad');
       $('s-fb').innerHTML = (mine ? (ok ? 'صح' : 'غلط — الصح: <b>' + esc(k ? k.answer_text : '') + '</b>') : 'الإجابة: <b>' + esc(k ? k.answer_text : '') + '</b>') +
-        (k && k.explain ? '<br>' + esc(k.explain) : '') +
-        '<br><span style="font-weight:800">' + (q.src === 'book' ? 'الإجابة دي مطبوعة في الكتاب.' : 'الإجابة دي إحنا حليناها — محتاجة تشييك.') + '</span>';
+        (k && k.explain ? '<br>' + esc(k.explain) : '');
     } else {
       fb.classList.add('hidden');
     }
